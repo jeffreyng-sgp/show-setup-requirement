@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Event registration site setup</title>
+<meta name="claude:search" content="A prototype intake form for setting up an event registration website. Clients enter event, design, email, billing and ticket details, duplicate setups, and see a live preview of the site, progress tracker, sample ID numbers and order summary.">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#eef1f6;--card:#fff;--ink:#182033;--mute:#5d677c;--line:#cdd4e0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121620;--card:#1b2130;--ink:#e8ecf5;--mute:#a2abc0;--line:#354057;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121620;--card:#1b2130;--ink:#e8ecf5;--mute:#a2abc0;--line:#354057;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,480px);gap:20px;max-width:1240px;margin:auto;padding:16px}
+h1{font-size:24px;margin:0 0 4px}p{margin:6px 0;color:var(--mute)}
+details,.box{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:0 14px}
+summary{cursor:pointer;font-weight:650;padding:12px 0}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding-bottom:14px}
+label{display:block;font-size:13px}input,select,textarea,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 8px}
+.g input,.g select{width:100%}.g input[type=color]{width:60px;height:34px;padding:2px;display:block}
+button{cursor:pointer}small{color:var(--mute);display:block}
+aside{position:sticky;top:12px;align-self:start;max-height:96vh;overflow:auto}
+.box{padding:10px 12px;overflow-x:auto}td,th{padding:3px;text-align:left;font-size:12px;vertical-align:top}td input,td select{width:100%;min-width:80px}td label{white-space:nowrap}
+textarea{width:100%;height:80px}
+.page{margin:0 10%}#site{padding-bottom:16px;overflow:hidden;border:1px solid var(--line);border-radius:10px;background-size:cover;color:#222;font-size:13px}
+.pad{padding:8px 10px}.ban{aspect-ratio:5/1;display:grid;place-items:center;background:#c9ced8 center/cover}
+.rb{display:inline-block;padding:7px 14px;margin:4px;border-radius:5px;cursor:pointer;background:var(--b);color:var(--t);border:2px solid var(--bb)}.pop{--b:var(--pb);--t:var(--pt)}.rb:hover{background:var(--h)}
+.circ{display:flex;padding:10px 0}.circ>div{flex:1;text-align:center;position:relative;cursor:pointer;font-size:12px}
+.circ i{position:absolute;top:12px;height:2px;width:50%;background:#ccc}.circ b{position:relative;display:inline-block;width:26px;height:26px;line-height:22px;border-radius:50%;border:2px solid #ccc;background:#fff}
+.rect{display:flex;margin:10px;border:1px solid #ccc;border-radius:10px;overflow:hidden}
+.rect>div{flex:1;display:flex;gap:6px;align-items:center;position:relative;padding:8px 14px;cursor:pointer;font-size:12px;min-width:0;overflow-wrap:anywhere}
+.rect svg{position:absolute;right:0;top:0;height:100%;width:11px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
+</style></head><body><main>
+<div><h1>Set up your event registration site</h1>
+<p>Fill in what you know now. Blank fields can be completed later.</p>
+<div class="box"><label>Event setup <select id="pick"></select></label> <button type="button" id="new">New</button> <button type="button" id="dup">Duplicate</button><small>A duplicate keeps your settings but clears the dates and web address.</small></div>
+<p id="status"></p><form id="f" onsubmit="return false"></form>
+<details open><summary>Pricing periods</summary><p>Add as many as you need, such as Super Early Bird. Each one gets its own price column under Tickets.</p><div style="overflow-x:auto"><table id="p"></table></div><p><button type="button" id="addp">Add pricing period</button></p></details>
+<details open><summary>Tickets</summary><div style="overflow-x:auto"><table id="t"></table></div><p><button type="button" id="add">Add ticket</button></p></details>
+<details><summary>Save, move or send your answers</summary><p>This prototype saves drafts in this browser only. Images and passwords aren’t saved.</p><textarea id="json" aria-label="Answers as text"></textarea><p><button type="button" id="exp">Show my answers</button> <button type="button" id="imp">Load pasted answers</button> <span id="msg"></span></p></details></div>
+<aside><div id="site"></div><div class="box" id="out"></div></aside>
+</main>
+<script>
+const F='Arial,Georgia,Verdana,Tahoma,Trebuchet MS,Times New Roman,Others';
+const TZ=Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone').join():'Asia/Singapore,UTC';
+// id|old Excel name|label|type|options or default|show when
+const S={
+'Your event':`show|Show Name|Event name
+title|Show/Website Title|Website title (browser tab)
+route|Route Name|Web address ending (no spaces)
+live|Expected Live Date|Registration site go-live date|date
+start|Event Start Date|Event start date|date
+end|Event End Date|Event end date|date
+venue|Venue|Venue
+country|Host Country|Host country
+tz|Time Zone|Time zone|select|${TZ}
+expiry|Expiry Time|Release an email held by an unfinished registration after (minutes)|number`,
+'Page layout and images':`bg|Theme (background color)|Page background colour (outside the form)|color|#dfe5ee
+bgimg|(new)|Page background image (optional)|file
+content|(new)|Content colour (behind the form)|color|#ffffff
+web|Web Banner Image|Default website banner (1200×240)|file
+blink|(new)|Should the website banner be clickable?|select|No,Yes
+burl|(new)|Website banner links to|url||blink
+mail|Email Banner Image|Default email banner (1000×200)|file
+mlink|(new)|Should the email banner be clickable?|select|No,Yes
+murl|(new)|Email banner links to|url||mlink
+foot|Web Footer Image|Website footer image (optional, 1200×240)|file
+fav|Favicon Icon|Browser tab icon (PNG)|file`,
+'Colours, fonts and progress':`head|Theme (header bar color)|Header bar colour|color|#1f3a5f
+htx|(new)|Header text colour|color|#ffffff
+login|(new)|Show the “Log in” bar?|select|No,Yes
+rbg|Re-login menu (bar color)|“Log in” bar colour|color|#222f44|login
+rtx|Re-login menu (text color)|“Log in” text colour|color|#ffffff|login
+btn|Theme (button color)|Button colour|color|#1f3a5f
+btx|(new)|Button text colour|color|#ffffff
+bbor|(new)|Button border colour|color|#1f3a5f
+bhov|(new)|Button hover colour (all buttons)|color|#2f5582
+pop|(new)|Popup button colour|color|#1f3a5f
+ptx|(new)|Popup button text colour|color|#ffffff
+font|Font type (web site)|Website font|select|${F}
+fonto|(new)|Website font name|text||fonto
+efont|Font type (email template)|Email font|select|${F}
+efonto|(new)|Email font name|text||efonto
+ptype|Progress Bar (Type)|Progress tracker style|select|Circle,Rectangle,None (hidden)
+pcol|Progress Bar (Active Color)|Current step colour|color|#0b7a6e|prog
+steps|(new)|Step names, separated by commas|text|Details,Tickets,Summary,Confirmation`,
+'Badges and registration IDs':`code|QR/Bar Code|Code printed on badge|select|QR Code,Bar Code
+qdata|QR code (data in code)|Information stored inside the code|select|System ID,Registration ID
+qshow|QR code (data to show)|Letter case of text shown with code|select|None,Capitalize,Uppercase
+qsep|QR code (display layout/separator)|Separator or layout, e.g. |
+ridp|(new)|Registration ID prefix (optional)
+ridn|(new)|Registration ID starting number (min 1000)|number|1000
+gtm|GTM Code|Google Tag Manager ID (optional)
+track|Tracking Code|Other tracking code (optional)
+glea|Gleanix Code|Gleanix code (optional)`,
+'Email':`own|(new)|Which email service sends your emails?|select|Ours (Mailgun),Your own
+sender|Sender Name|Sender name shown to recipients
+from|From Email|Sender email address|text||own
+host|SMTP (Client)|SMTP server address|text||own
+port|Port number|Port number|number|587|own
+user|SMTP (User Name)|SMTP username|text||own
+pass|SMTP (Password)|SMTP password|password||own
+cred|Default Credential|Use default credentials?|select|No,Yes|own
+ssl|Enabled SSL|Use encrypted connection (SSL/TLS)?|select|Yes,No|own
+key|API key|Email service API key (if used)|password||own
+base|Base url|Email service base URL|text||own
+dom|Domain name|Sending domain|text||own
+reply|Reply To|Replies go to (optional)|email
+cc|CC|Copy (CC) all emails to (optional)
+bcc|BCC|Hidden copy (BCC) all emails to (optional)`,
+'Billing':`cur|Currency|Currency|select|SGD,USD,Others
+curo|(new)|Currency code, e.g. MYR|text||curo
+tax|(new)|Do you charge tax?|select|Yes,No
+taxn|Tax Terms|Tax name (GST, VAT)|text|GST|tax
+taxt|Tax Fees Type|Tax is a|select|Percentage,Fixed amount|tax
+taxv|Tax Fees|Tax rate or amount|number|9|tax
+taxb|Calculate GST Based on|Which amount is tax calculated on?|text||tax
+fee|(new)|Any extra charge?|select|No,Yes
+feen|Additional Charges Terms|Charge name|text|Admin charge|fee
+feet|Additional Charges Type|Charge is a|select|Percentage,Fixed amount|fee
+feev|Additional Charges Fees|Charge rate or amount|number|0|fee
+pay|Payment Method|Payment methods you accept
+l1|Sub Total text|Wording for “Subtotal”|text|Subtotal
+o1|(new)|Show Subtotal in sample summary?|select|Yes,No
+l2|Grand Total text|Wording for “Grand total”|text|Grand Total
+o2|(new)|Show Grand total in sample summary?|select|Yes,No
+l3|Applied Value text|Wording for “Applied value” (amount paid)|text|Applied Value
+o3|(new)|Show Applied value in sample summary?|select|No,Yes
+l4|Due Amount text|Wording for “Amount due” (still unpaid)|text|Amount Due
+o4|(new)|Show Amount due in sample summary?|select|No,Yes
+l5|Payable Amount text|Wording for “Amount payable”|text|Amount Payable
+o5|(new)|Show Amount payable in sample summary?|select|No,Yes
+l6|Currency Exchange text|Wording for “Currency exchange”|text|Currency Exchange`,
+'Group discount':`grp|(new)|Offer a group discount?|select|No,Yes
+gmin|(new)|Minimum group size|number|5|grp
+gtype|(new)|Discount is a|select|Percentage,Fixed amount per ticket|grp
+gval|(new)|Discount rate or amount|number|10|grp`,
+'Invoices and receipts':`invp|Invoice Prefix|Invoice prefix (optional)
+invn|Invoice Number|Invoice starting number (min 1000)|number|1000
+due|Invoice Due Date|Invoice due date (optional)|date
+recp|Receipt Prefix|Receipt prefix (optional)
+recn|Receipt Number|Receipt starting number (min 1000)|number|1000
+crp|Credit Note Prefix|Credit note prefix (optional)
+crn|Credit Note Number|Credit note starting number|number|1000
+ordp|Order ID Prefix|Order ID prefix (optional)
+ordn|Order ID Number|Order ID starting number|number|1000`};
+const T=[['Name','Name'],['Type','Kind','Main,Independent,Add-on'],['Main tickets','Add-on to'],['Selection Type','Selected by','Checkbox,Dropdown,Text Box,Date Picker'],['Allow Qty (minimum)','Min qty'],['Allow Qty (maximum)','Max qty'],['Currency','Currency','As billing,SGD,USD'],['Rates'],['Quota','Quota'],['Entitle for Group Discount','Group discount?','No,Yes']];
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const uid=()=>Math.random().toString(36).slice(2,8),blank=()=>({answers:{},tickets:[{id:uid()}],periods:defP(),img:{}});
+const defP=(a={})=>[{id:'Early Bird Rate',name:'Early Bird',start:a.ebs,end:a.ebe},{id:'Regular Rate',name:'Regular'},{id:'Onsite Rate',name:'On-site',start:a.ons}];
+const PH={show:'GreenGrid & Smart Buildings Expo 2027',title:'GreenGrid Expo 2027 | Registration',route:'greengrid2027',venue:'Example Convention Centre, Hall 3',country:'Singapore',expiry:'30',burl:'https://www.example.com',murl:'https://www.example.com',fonto:'Poppins',efonto:'Calibri',qsep:'|',ridp:'GG27-',gtm:'GTM-XXXXXXX',track:'Paste tracking code',glea:'Paste Gleanix code',sender:'GreenGrid Expo Team',from:'GreenGrid & Smart Buildings Expo 2027 <name@mail.example.com>',host:'smtp.example.com',user:'name@mail.example.com',pass:'Email account password',key:'Paste API key',base:'https://api.example.com',dom:'mail.example.com',reply:'enquiries@example.com',cc:'team@example.com',bcc:'records@example.com',curo:'MYR',taxb:'Ticket price after discount',pay:'Credit card, bank transfer',invp:'INV-GG27-',recp:'RCP-GG27-',crp:'CN-GG27-',ordp:'ORD-GG27-',Name:'Delegate Pass','Allow Qty (minimum)':'1','Allow Qty (maximum)':'5',Quota:'500'};
+let all=[],n=0,step=0,V,tickets,periods,img;
+const fields=[];
+for(const[sec,txt]of Object.entries(S))txt.split('\n').forEach(l=>{const[id,old,label,type='text',d='',when]=l.split('|');fields.push({sec,id,old,label,type,d:id==='qsep'?'':d,when})});
+const opts=(o,v)=>o.split(',').map(x=>`<option${x===v?' selected':''}>${esc(x)}</option>`).join('');
+const NOTE={steps:'The current step name also shows in the header bar.',expiry:'While a registration is pending, its email can’t be used for another one. This frees the email after the set time.',fonto:'Use a Google Fonts name. Other fonts need a paid licence from you.',efonto:'Only shows if the recipient already has this font installed. A common font is safer.'};
+function build(){
+({answers:V,tickets,periods,img}=all[n]);
+$('pick').innerHTML=all.map((s,i)=>`<option value="${i}"${i===n?' selected':''}>${esc(s.answers.show||'Untitled event '+(i+1))}</option>`).join('');
+$('f').innerHTML=Object.keys(S).map((s,i)=>`<details${i<3?' open':''}><summary>${s}</summary><div class="g">${fields.filter(f=>f.sec===s).map(f=>{const v=V[f.id]??(f.type==='select'?'':f.d);return`<label id="w_${f.id}" title="Excel: ${esc(f.old)}">${esc(f.label)}${f.type==='select'?`<select name="${f.id}">${opts(f.d,v||(f.id==='tz'?'Asia/Singapore':''))}</select>`:`<input name="${f.id}" type="${f.type}" placeholder="${esc(PH[f.id])}" ${f.type==='file'?'accept="image/*"':`value="${esc(v)}"`}>`}${f.type==='file'?`<button type="button" id="rm_${f.id}" data-rm="${f.id}" hidden>Remove image</button>`:''}<small id="h_${f.id}">${NOTE[f.id]||''}</small></label>`}).join('')}</div></details>`).join('');
+ptable();table()}
+function ptable(){$('p').innerHTML='<tr><th>Period name<th>Starts<th>Ends<th>'+periods.map((p,i)=>`<tr>${['name','start','end'].map(k=>`<td><input aria-label="${k}" type="${k==='name'?'text':'date'}" placeholder="Super Early Bird" data-p="${i}" data-f="${k}" value="${esc(p[k])}">${k==='name'?`<small id="pw${i}"></small>`:''}`).join('')}<td><button type="button" data-delp="${i}" aria-label="Remove period">×</button>`).join('')}
+function table(){const cols=T.flatMap(c=>c[0]==='Rates'?periods.map(p=>[p.id,esc(p.name||'New period')]):[c]);
+const mains=tickets.filter(t=>(t.Type||'Main')==='Main');
+$('t').innerHTML='<tr><th>No.'+cols.map(c=>`<th>${c[1]}`).join('')+'<th></tr>'+tickets.map((r,i)=>`<tr><td>${i+1}`+cols.map(([k,l,o])=>{
+if(k==='Main tickets')return`<td>${r.Type==='Add-on'?mains.map(m=>`<label><input type="checkbox" style="min-width:0;width:auto" data-r="${i}" data-m="${m.id}"${(r[k]||[]).includes(m.id)?' checked':''}> ${esc(m.Name||'Ticket '+(tickets.indexOf(m)+1))}</label>`).join('')||'Add a Main ticket':'–'}`;
+return`<td>${o?`<select aria-label="${l}" data-r="${i}" data-k="${k}">${opts(o,r[k])}</select>`:`<input aria-label="${l}" data-r="${i}" data-k="${k}" placeholder="${esc(PH[k]||(periods.some(p=>p.id===k)?'350':''))}" value="${esc(r[k])}">`}`}).join('')+`<td><button type="button" data-del="${i}" aria-label="Remove ticket">×</button>`).join('')}
+function update(){
+fields.forEach(f=>{if(f.type!=='file')V[f.id]=$('f').elements[f.id].value});const g=V;
+const on={own:g.own==='Your own',tax:g.tax==='Yes',fee:g.fee==='Yes',grp:g.grp==='Yes',blink:g.blink==='Yes',mlink:g.mlink==='Yes',login:g.login==='Yes',prog:!g.ptype.startsWith('None'),fonto:g.font==='Others',efonto:g.efont==='Others',curo:g.cur==='Others'};
+fields.forEach(f=>{if(f.when)$('w_'+f.id).hidden=!on[f.when]});
+$('h_route').textContent=/\s/.test(g.route)?'Remove the spaces.':'';
+$('h_end').textContent=g.end&&g.start&&g.end<g.start?'End date is before start date.':'';
+periods.forEach((p,i)=>$('pw'+i).textContent=p.start&&p.end&&p.end<p.start?'Ends before it starts.':periods.some((q,j)=>j!==i&&p.start&&q.start&&q.end&&p.start>=q.start&&p.start<=q.end)?'Overlaps another period.':'');
+$('h_qdata').textContent=g.qdata==='System ID'?'Sample: ce93a157-4fbd-4d50-8a03-0ab067b8b6ee':'⚠ Warning: registration numbers run in sequence, so they can be easy to guess.';
+fields.forEach(f=>{if(f.type==='file')$('rm_'+f.id).hidden=!img[f.id]});
+['invp','recp','crp','ordp','ridp'].forEach(p=>{const k=p.slice(0,-1)+'n';$('h_'+p).textContent='Sample: '+g[p]+(g[k]||'1000')});
+['invn','recn','ridn'].forEach(k=>$('h_'+k).textContent=g[k]&&+g[k]<1000?'Use 1000 or higher.':'');
+const font=on.fonto?g.fonto:g.font;
+if(on.fonto&&g.fonto){let l=$('gf')||document.head.appendChild(Object.assign(document.createElement('link'),{id:'gf',rel:'stylesheet'}));l.href='https://fonts.googleapis.com/css2?family='+encodeURIComponent(g.fonto)}
+const bgi=k=>img[k]?`background-image:url(${img[k]})`:'';
+const ban=(k,t)=>`<div class="ban" style="${bgi(k)}">${img[k]?'':t}</div>`;
+const names=g.steps.split(',').map(s=>s.trim()).filter(Boolean),cur=Math.min(step,names.length-1),c=g.pcol;
+let prog='';
+if(on.prog&&g.ptype==='Circle')prog='<div class="circ">'+names.map((s,i)=>{const a=i===cur,col=a?c:'#ccc';return`<div data-step="${i}">${i?`<i style="left:0;background:${col}"></i>`:''}${i<names.length-1?`<i style="right:0;background:${col}"></i>`:''}<b style="border-color:${col};background:${a?c:g.content};${a?'color:#fff':''}">${i+1}</b><br>${esc(s)}</div>`}).join('')+'</div>';
+else if(on.prog)prog='<div class="rect">'+names.map((s,i)=>{const last=i===names.length-1,a=i===cur;return`<div data-step="${i}" style="${a?`background:${c};color:#fff;${last?'':'clip-path:polygon(0 0,calc(100% - 11px) 0,100% 50%,calc(100% - 11px) 100%,0 100%)'}`:''}"><b>${i+1}</b><span>${esc(s)}</span>${last||a?'':'<svg viewBox="0 0 10 20" preserveAspectRatio="none"><path d="M0 0L10 10L0 20" fill="none" stroke="#ccc"/></svg>'}</div>`}).join('')+'</div>';
+const x=$('site');x.style.cssText=`background-color:${g.bg};${bgi('bgimg')};--b:${g.btn};--t:${g.btx};--bb:${g.bbor};--h:${g.bhov};--pb:${g.pop};--pt:${g.ptx}`;x.style.fontFamily=`"${font}",sans-serif`;
+x.innerHTML=`<div class="pad" style="background:#ddd;color:#222">${img.fav?`<img src="${img.fav}" width="14" alt=""> `:''}${esc(g.title||PH.title)} · /${esc(g.route||PH.route)}</div><div class="page" style="background:${g.content}">${ban('web','Website banner (optional)'+(on.blink?' · clickable':''))}${prog}<div class="pad" style="background:${g.head};color:${g.htx};text-align:center;font-weight:700">${esc(names[cur]||'Details')}</div>${on.login?`<div class="pad" style="background:${g.rbg};color:${g.rtx};text-align:right">Log in</div>`:''}<div class="pad"><b>${esc(g.show||PH.show)}</b><br>${esc([g.start,g.end].filter(Boolean).join(' to '))} ${esc(g.venue)}<br><span class="rb">Register</span><span class="rb pop">Popup button</span></div>${img.foot?ban('foot',''):''}</div>`;
+const t=tickets[0],price=parseFloat(t['Regular Rate'])||100,calc=(ty,v)=>ty==='Percentage'?price*v/100:+v,fee=on.fee?calc(g.feet,g.feev):0,tax=on.tax?calc(g.taxt,g.taxv):0,cc=on.curo?g.curo:g.cur;
+const row=(a,b)=>`<tr><td>${esc(a)}<td>${esc(cc)} ${b.toFixed(2)}`,mf=on.efonto?g.efonto:g.efont;
+const total=price+fee+tax,paid=Math.round(total*50)/100,due=total-paid,opt=(k,l,v)=>g[k]==='Yes'?row(l,v):'';
+$('out').innerHTML=`<b>Order summary sample</b><table>${opt('o1',g.l1,price)}${on.fee?row(g.feen,fee):''}${on.tax?row(g.taxn,tax):''}${opt('o2',g.l2,total)}${opt('o3',g.l3,paid)}${opt('o4',g.l4,due)}${opt('o5',g.l5,due)}</table><p>Sample assumes half has been paid, and taxes the ticket price only.</p><b>Email sample</b>${ban('mail','Email banner'+(on.mlink?' (clickable)':''))}<p style="font-family:'${esc(mf)}'">From: ${esc(g.sender||'Sender name')} &lt;${esc(on.own?g.from||'name@yourdomain':'our address')}&gt;</p>`;
+const left=fields.filter(f=>f.type!=='file'&&!/optional/.test(f.label)&&!g[f.id]&&!(f.when&&!on[f.when])).length;$('status').textContent=left+' fields still blank.';
+save()}
+const clean=s=>{const a={...s.answers};delete a.pass;delete a.key;return{answers:a,tickets:s.tickets,periods:s.periods}};
+function save(){try{localStorage.setItem('evform4',JSON.stringify(all.map(clean)))}catch(e){}}
+const norm=s=>{if(!s.answers||!Array.isArray(s.tickets))throw 0;const tk=s.tickets.length?s.tickets:[{}];tk.forEach(t=>t.id||(t.id=uid()));return{answers:s.answers,tickets:tk,periods:s.periods&&s.periods.length?s.periods:defP(s.answers),img:{}}};
+try{const get=k=>localStorage.getItem(k),cur=get('evform4'),v3=get('evform3'),prev=JSON.parse(cur||v3||get('evform2')||'[]');
+if(!cur)prev.forEach(s=>{if(!v3)delete s.answers.qdata;for(const[k,v]of Object.entries({btn:'#c2410c',bbor:'#9a3412',bhov:'#9a3412',steps:'Details,Tickets,Payment',login:'Yes'}))if(s.answers[k]===v)delete s.answers[k]});all=prev.map(norm);if(!all.length){const o=localStorage.getItem('evform');if(o)all=[norm(JSON.parse(o))]}}catch(e){all=[]}
+if(!all.length)all=[blank()];
+build();update();
+document.addEventListener('input',e=>{const x=e.target;
+if(x.dataset.p){periods[x.dataset.p][x.dataset.f]=x.value;update()}
+else if(x.dataset.m){const r=tickets[x.dataset.r],s=new Set(r['Main tickets']);x.checked?s.add(x.dataset.m):s.delete(x.dataset.m);r['Main tickets']=[...s];save()}
+else if(x.dataset.k){tickets[x.dataset.r][x.dataset.k]=x.value;update()}
+else if(x.type==='file'){const file=x.files[0];if(!file)return;const r=new FileReader(),store=img;r.onload=()=>{store[x.name]=r.result;const im=new Image();im.onload=()=>{const w={web:[1200,240],foot:[1200,240],mail:[1000,200]}[x.name];$('h_'+x.name).textContent=`${im.width}×${im.height}`+(w&&(im.width!==w[0]||im.height!==w[1])?`, expected ${w.join('×')}`:'')};im.src=r.result;update()};r.readAsDataURL(file)}
+else if(x.form)update()});
+document.addEventListener('change',e=>{const k=e.target.dataset.k;if(k==='Type'||k==='Name'||e.target.dataset.f==='name')table();if(e.target.id==='pick'){n=+e.target.value;build();update()}else if(e.target.name==='show')$('pick').options[n].text=e.target.value||'Untitled event '+(n+1)});
+document.addEventListener('click',e=>{const x=e.target,s=x.closest('[data-step]');
+if(s){step=+s.dataset.step;update();return}
+if(x.dataset.rm){e.preventDefault();delete img[x.dataset.rm];$('f').elements[x.dataset.rm].value='';$('h_'+x.dataset.rm).textContent='';update();return}
+if(x.id==='addp')periods.unshift({id:uid(),name:''});
+else if(x.dataset.delp){if(periods.length>1)periods.splice(+x.dataset.delp,1)}
+else
+if(x.id==='add')tickets.push({id:uid()});
+else if(x.dataset.del){tickets.splice(+x.dataset.del,1);if(!tickets.length)tickets.push({id:uid()})}
+else if(x.id==='new'){all.push(blank());n=all.length-1}
+else if(x.id==='dup'){const c=JSON.parse(JSON.stringify(all[n]));for(const k of['live','start','end','route','due'])c.answers[k]='';c.periods.forEach(p=>p.start=p.end='');c.answers.show=(c.answers.show||'Event')+' (copy)';all.push(c);n=all.length-1}
+else if(x.id==='exp'){$('json').value=JSON.stringify(clean(all[n]));return}
+else if(x.id==='imp'){try{const d=norm(JSON.parse($('json').value));all.push(d);n=all.length-1;$('msg').textContent='Loaded as a new setup.'}catch(err){$('msg').textContent='That text isn’t a saved set of answers.';return}}
+else return;
+build();update()});
+</script></body></html>
