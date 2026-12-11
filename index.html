@@ -29,7 +29,19 @@ textarea{width:100%;height:80px}
 .rect>div{flex:1;display:flex;gap:6px;align-items:center;position:relative;padding:8px 14px;cursor:pointer;font-size:12px;min-width:0;overflow-wrap:anywhere}
 .rect svg{position:absolute;right:0;top:0;height:100%;width:11px}
 @media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}aside{position:static;max-height:none}}
-</style></head><body><main>
+@font-face {
+  font-family: 'Rotulo';
+  src: url('https://webreg.biz/registration/media/Rotulo-Normal-Regular-KT5THUAK.otf') format('opentype');
+}
+@font-face {
+  font-family: 'Proxima Nova';
+  src: url('https://webreg.biz/registration/media/Proxima%20Nova%20Regular-5CHKYMNF.ttf') format('truetype');
+}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Asap+Condensed:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Barlow+Condensed:ital,wght@0,100;0,200;0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,100;1,200;1,300;1,400;1,500;1,600;1,700;1,800;1,900&family=Noto+Sans+JP:wght@100..900&family=Noto+Sans+SC:wght@100..900&family=Noto+Sans+Thai:wght@100..900&family=Oswald:wght@200..700&family=Outfit:wght@100..900&family=Pacifico&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Redressed&family=Roboto:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet">
+</head><body><main>
 <div><h1>Set up your event registration site</h1>
 <p>Fill in what you know now. Blank fields can be completed later.</p>
 <div class="box"><label>Event setup <select id="pick"></select></label> <button type="button" id="new">New</button> <button type="button" id="dup">Duplicate</button><small>A duplicate keeps your settings but clears the dates and web address.</small></div>
@@ -40,7 +52,7 @@ textarea{width:100%;height:80px}
 <aside><div id="site"></div><div class="box" id="out"></div></aside>
 </main>
 <script>
-const F='Arial,Georgia,Verdana,Tahoma,Trebuchet MS,Times New Roman,Others';
+const F='Arial,Times New Roman,Roboto,Oswald,Pacifico,Redressed,Barlow Condensed,Asap Condensed,Rotulo,Helvetica,Segoe UI,Trebuchet MS,Meiryo,Noto Sans JP,Noto Sans SC,Noto Sans Thai,Plus Jakarta Sans,Proxima Nova,Outfit,Others';
 const TZ=Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone').join():'Asia/Singapore,UTC';
 // id|old Excel name|label|type|options or default|show when
 const S={
